@@ -77,6 +77,7 @@ import constants.skills.Shadower;
 import constants.skills.Sniper;
 import constants.skills.ThunderBreaker;
 import constants.skills.Warrior;
+import constants.string.CharsetConstants;
 import net.packet.Packet;
 import net.server.PlayerBuffValueHolder;
 import net.server.PlayerCoolDownValueHolder;
@@ -186,7 +187,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static java.util.concurrent.TimeUnit.DAYS;
@@ -196,10 +196,6 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 public class Character extends AbstractCharacterObject {
     private static final Logger log = LoggerFactory.getLogger(Character.class);
     private static final String LEVEL_200 = "[Congrats] %s has reached Level %d! Congratulate %s on such an amazing achievement!";
-    private static final String[] BLOCKED_NAMES = {"admin", "owner", "moderator", "intern", "donor", "administrator", "FREDRICK", "help", "helper", "alert", "notice", "maplestory", "fuck", "wizet", "fucking", "negro", "fuk", "fuc", "penis", "pussy", "asshole", "gay",
-            "nigger", "homo", "suck", "cum", "shit", "shitty", "condom", "security", "official", "rape", "nigga", "sex", "tit", "boner", "orgy", "clit", "asshole", "fatass", "bitch", "support", "gamemaster", "cock", "gaay", "gm",
-            "operate", "master", "sysop", "party", "GameMaster", "community", "message", "event", "test", "meso", "Scania", "yata", "AsiaSoft", "henesys"};
-
     private int world;
     private int accountid, id, level;
     private int rank, rankMove, jobRank, jobRankMove;
@@ -977,13 +973,7 @@ public class Character extends AbstractCharacterObject {
     }
 
     public static boolean canCreateChar(String name) {
-        String lname = name.toLowerCase();
-        for (String nameTest : BLOCKED_NAMES) {
-            if (lname.contains(nameTest)) {
-                return false;
-            }
-        }
-        return getIdByName(name) < 0 && Pattern.compile("[a-zA-Z0-9]{3,12}").matcher(name).matches();
+        return getIdByName(name) < 0 && name.length() > 0 && name.getBytes(CharsetConstants.CHARSET).length < 13;
     }
 
     public boolean canDoor() {
@@ -6179,13 +6169,6 @@ public class Character extends AbstractCharacterObject {
         return guildid > 0 && guildRank < 3;
     }
 
-    public boolean attemptCatchFish(int baitLevel) {
-        return YamlConfig.config.server.USE_FISHING_SYSTEM && MapId.isFishingArea(mapid) &&
-                this.getPosition().getY() > 0 &&
-                ItemConstants.isFishingChair(chair.get()) &&
-                this.getWorldServer().registerFisherPlayer(this, baitLevel);
-    }
-
     public void leaveMap() {
         releaseControlledMonsters();
         visibleMapObjects.clear();
@@ -7515,33 +7498,33 @@ public class Character extends AbstractCharacterObject {
     }
 
     private void unsitChairInternal() {
-        int chairid = chair.get();
-        if (chairid >= 0) {
-            if (ItemConstants.isFishingChair(chairid)) {
-                this.getWorldServer().unregisterFisherPlayer(this);
-            }
-
+        int chairId = getChair();
+        if (chairId >= 0) {
             setChair(-1);
             if (unregisterChairBuff()) {
                 getMap().broadcastMessage(this, PacketCreator.cancelForeignChairSkillEffect(this.getId()), false);
             }
-
+            if (YamlConfig.config.server.USE_FISHING_SYSTEM && ItemConstants.isFishingChair(chairId)) {
+                getWorldServer().unregisterFisherPlayer(this);
+            }
             getMap().broadcastMessage(this, PacketCreator.showChair(this.getId(), 0), false);
         }
-
         sendPacket(PacketCreator.cancelChair(-1));
     }
 
     public void sitChair(int itemId) {
         if (this.isLoggedinWorld()) {
             if (itemId >= 1000000) {    // sit on item chair
-                if (chair.get() < 0) {
+                if (getChair() < 0) {
                     setChair(itemId);
+                    if (YamlConfig.config.server.USE_FISHING_SYSTEM && ItemConstants.isFishingChair(itemId)) {
+                        getWorldServer().registerFisherPlayer(this, 20);
+                    }
                     getMap().broadcastMessage(this, PacketCreator.showChair(this.getId(), itemId), false);
                 }
                 sendPacket(PacketCreator.enableActions());
             } else if (itemId >= 0) {    // sit on map chair
-                if (chair.get() < 0) {
+                if (getChair() < 0) {
                     setChair(itemId);
                     if (registerChairBuff()) {
                         getMap().broadcastMessage(this, PacketCreator.giveForeignChairSkillEffect(this.getId()), false);

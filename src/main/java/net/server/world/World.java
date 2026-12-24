@@ -29,6 +29,7 @@ import client.Character;
 import client.Family;
 import config.YamlConfig;
 import constants.game.GameConstants;
+import constants.id.MapId;
 import net.packet.Packet;
 import net.server.PlayerStorage;
 import net.server.Server;
@@ -2082,40 +2083,30 @@ public class World {
         }
     }
 
-    public boolean registerFisherPlayer(Character chr, int baitLevel) {
+    public void registerFisherPlayer(Character chr, int baitLevel) {
         synchronized (fishingAttempters) {
-            if (fishingAttempters.containsKey(chr)) {
-                return false;
-            }
-
+            if (fishingAttempters.containsKey(chr)) return;
             fishingAttempters.put(chr, baitLevel);
-            return true;
         }
     }
 
-    public int unregisterFisherPlayer(Character chr) {
-        Integer baitLevel = fishingAttempters.remove(chr);
-        if (baitLevel != null) {
-            return baitLevel;
-        } else {
-            return 0;
+    public void unregisterFisherPlayer(Character chr) {
+        synchronized (fishingAttempters) {
+            if (!fishingAttempters.containsKey(chr)) return;
+            fishingAttempters.remove(chr);
         }
     }
 
     public void runCheckFishingSchedule() {
-        double[] fishingLikelihoods = Fishing.fetchFishingLikelihood();
-        double yearLikelihood = fishingLikelihoods[0], timeLikelihood = fishingLikelihoods[1];
-
         if (!fishingAttempters.isEmpty()) {
             List<Character> fishingAttemptersList;
-
             synchronized (fishingAttempters) {
                 fishingAttemptersList = new ArrayList<>(fishingAttempters.keySet());
             }
-
             for (Character chr : fishingAttemptersList) {
-                int baitLevel = unregisterFisherPlayer(chr);
-                Fishing.doFishing(chr, baitLevel, yearLikelihood, timeLikelihood);
+                if (MapId.isFishingArea(chr.getMapId())) {
+                    Fishing.doFishing(chr, fishingAttempters.get(chr));
+                }
             }
         }
     }

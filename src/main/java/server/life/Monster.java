@@ -739,6 +739,11 @@ public class Monster extends AbstractLoadedLife {
                 personalExp += expBonus;
             }
 
+            Integer expBuff = attacker.getBuffedValue(BuffStat.EXP_BUFF);
+            if (expBuff != null) {
+                personalExp *= expBuff / 100.0f;
+            }
+
             int _personalExp = expValueToInteger(personalExp); // assuming no negative xp here
 
             if (partyExp != null) {
@@ -896,7 +901,6 @@ public class Monster extends AbstractLoadedLife {
 
     public void dispatchMonsterKilled(boolean hasKiller) {
         processMonsterKilled(hasKiller);
-
         EventInstanceManager eim = getMap().getEventInstance();
         if (eim != null) {
             if (!this.getStats().isFriendly()) {
@@ -905,6 +909,7 @@ public class Monster extends AbstractLoadedLife {
                 eim.friendlyKilled(this, hasKiller);
             }
         }
+        getMap().dismissRemoveAfter(this);
     }
 
     private synchronized void processMonsterKilled(boolean hasKiller) {
